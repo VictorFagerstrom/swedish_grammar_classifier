@@ -4,10 +4,17 @@ import os
 import numpy as np
 import torch
 import joblib
+from huggingface_hub import snapshot_download
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, AutoModel, AutoModelForSequenceClassification
 
 MODEL = "AI-Sweden-Models/ModernBERT-large"
+SUBMISSION_MODEL = "vfagerstrom/swedish-correctness-modernbert-base"
+SUBMISSION_REVISION = "1467e88851a1665457db1a4dfeb103d14c26875c"
+SUBMISSION_FILES = (
+    "config.json", "model.safetensors", "tokenizer.json",
+    "tokenizer_config.json", "graded-svr.joblib",
+)
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 
@@ -51,24 +58,31 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, help="JSONL to write one {'id', 'score'} per line")
     parser.add_argument("--model", default=os.environ.get("CORRECTNESS_REGRESSOR"),
                         help="local joblib regressor for the selected encoder")
+    parser.add_argument("--baseline", action="store_true", help="run the starter baseline")
     args = parser.parse_args()
 
     with open(args.input, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     texts = [row["text"] for row in rows]
     checkpoint = os.environ.get("CORRECTNESS_CLASSIFIER")
+    regressor_path = args.model
+    if texts and not (args.baseline or checkpoint or regressor_path):
+        checkpoint = snapshot_download(
+            SUBMISSION_MODEL, revision=SUBMISSION_REVISION, allow_patterns=list(SUBMISSION_FILES),
+        )
+        regressor_path = os.path.join(checkpoint, "graded-svr.joblib")
     if not texts:
         scores = []
-    elif checkpoint and args.model:
+    elif checkpoint and regressor_path and not args.baseline:
         tok = AutoTokenizer.from_pretrained(checkpoint)
         model = AutoModel.from_pretrained(checkpoint).to(device).eval()
         embeddings = embed(texts, tok, model, max_length=model.config.correctness_max_length)
-        scores = np.clip(joblib.load(args.model).predict(embeddings), 0, 1)
-    elif checkpoint:
+        scores = np.clip(joblib.load(regressor_path).predict(embeddings), 0, 1)
+    elif checkpoint and not args.baseline:
         scores = classifier_scores(texts, checkpoint)
     else:
         tok, model = load_encoder()
-        regressor = joblib.load(args.model or "svr.joblib")
+        regressor = joblib.load(regressor_path or "svr.joblib")
         scores = np.clip(regressor.predict(embed(texts, tok, model)), 0, 1)  # SVR can overshoot
 
     with open(args.output, "w", encoding="utf-8") as f:

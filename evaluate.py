@@ -12,11 +12,15 @@ parser.add_argument("--repo", default=".", help="folder containing the submissio
 parser.add_argument("--input", default="data/test.jsonl")
 parser.add_argument("--labels", default="data/test_labels.jsonl")
 parser.add_argument("--output", default="scores.jsonl")
+parser.add_argument("--baseline", action="store_true", help="evaluate the starter baseline")
 args = parser.parse_args()
 inp, out = Path(args.input).resolve(), Path(args.output).resolve()
 
 start = time.perf_counter()
-subprocess.run([sys.executable, "predict.py", "--input", str(inp), "--output", str(out)], cwd=args.repo, check=True)
+command = [sys.executable, "predict.py", "--input", str(inp), "--output", str(out)]
+if args.baseline:
+    command.append("--baseline")
+subprocess.run(command, cwd=args.repo, check=True)
 elapsed = time.perf_counter() - start  # the whole run, including model loading
 
 labels = {r["id"]: r for r in map(json.loads, open(args.labels, encoding="utf-8"))}
