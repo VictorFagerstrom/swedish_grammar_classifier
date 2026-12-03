@@ -36,7 +36,7 @@ Input JSONL has one record per line, such as `{"id": 42, "text": "Ska vi börja 
      --revision 0bf738233da3c1bd32bc88cdbeb2c2c01dbac0eb --epochs 1 --batch-size 16 --seed 42
    ```
 
-3. On your Mac, put the checkpoint at `classifier-checkpoint/` and the assignment’s graded training file at `data/train.jsonl`. The SVR fits on 382 examples and holds out 96 using a grouped split with seed 42. [Pinned assignment data](https://github.com/nicher92/swedish_correctness_classifier/tree/a3f4f81b16694473f528975f20939e4ca586c88a/data)
+3. Put the checkpoint at `classifier-checkpoint/` and the assignment’s graded training file at `data/train.jsonl`. The SVR fits on 382 examples and holds out 96 using a grouped split with seed 42. [Pinned assignment data](https://github.com/nicher92/swedish_correctness_classifier/tree/a3f4f81b16694473f528975f20939e4ca586c88a/data)
 
    ```bash
    python train_graded.py --checkpoint ./classifier-checkpoint --epsilon 0.10 \
